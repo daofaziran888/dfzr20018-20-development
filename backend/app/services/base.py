@@ -83,11 +83,16 @@ class BaseModuleService:
         for field, target_module in store.get_cross_ref_targets(self.MODULE).items():
             if field not in entry and field in values:
                 entry[field] = values[field]
+        entry.update(self._extra_fields(values))
         entry["status"] = self.STATUS_ORDER[0]
         entry["pending"] = True
         entry["abnormal"] = False
         rows.append(entry)
         return entry, []
+
+    def _extra_fields(self, values: dict[str, Any]) -> dict[str, Any]:
+        """Hook to persist module-specific fields outside LIST_FIELDS."""
+        return {}
 
     def _validate_entry(self, values: dict[str, Any]) -> list[str]:
         """Hook for domain-specific business validation. Override in subclasses."""

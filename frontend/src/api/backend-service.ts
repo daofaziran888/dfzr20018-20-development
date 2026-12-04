@@ -1,9 +1,8 @@
-import { fetchJson, postJson } from './client'
+import { fetchJson, postJson, request } from './client'
 import { moduleMeta } from '@/data/modules'
 import type { ActionResult, EntryRow, OverviewResult, PageResult, CrossModuleResult } from '@/data/types'
 
-export { moduleMeta }
-
+export { moduleMeta, request }
 export async function listEntries(
   key: string,
   filters: Record<string, string> = {},
@@ -39,18 +38,48 @@ export async function runAction(
 export async function downloadEntries(
   key: string,
   filters: Record<string, string> = {},
-): Promise<void> {
-  const query = new URLSearchParams(filters).toString()
-  const response = await fetch(`/api/${key}/export?${query}`)
-  if (!response.ok) throw new Error('业务数据导出失败')
-  const url = URL.createObjectURL(await response.blob())
+): Promise<{ snapshot: string; content: string }> {
+  const query = new URLSearchParams(filters)
+  query.set('download', 'false')
+  const result = await fetchJson<{ snapshot: string; content: string; module: string }>(
+    `/api/${key}/export?${query.toString()}`,
+  )
+  const blob = new Blob([result.content], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `${key}.csv`
+  anchor.download = `${key}-${result.snapshot}.csv`
   document.body.appendChild(anchor)
   anchor.click()
   document.body.removeChild(anchor)
   URL.revokeObjectURL(url)
+  return result
+}
+
+/** 按导出快照重新取得同一次导出内容，用于核对已下载文件。 */
+export async function fetchExportSnapshot(
+  key: string,
+  snapshot: string,
+): Promise<{ snapshot: string; content: string }> {
+  return await fetchJson(`/api/${key}/export?snapshot=${encodeURIComponent(snapshot)}&download=false`)
+}
+
+/** 年报对账单：本轮采用多少公斤、差额去哪张补刊结算。 */
+export async function loadStatement(year: string): Promise<Record<string, unknown>> {
+  return await fetchJson(`/api/annual_output/statement?year=${encodeURIComponent(year)}`)
+}
+
+/** 采收编号 → 原称重、更正单与补刊轨迹。 */
+export async function loadHarvestWeights(year: string): Promise<Record<string, unknown>> {
+  return await fetchJson(`/api/harvest/weights?year=${encodeURIComponent(year)}`)
+}
+
+/** 经办人按核对表指认原称重，从采收记录提交更正请求。 */
+export async function submitHarvestCorrection(
+  harvestId: number,
+  values: Record<string, string>,
+): Promise<ActionResult> {
+  return await postJson(`/api/harvest/${harvestId}/correction`, { values })
 }
 
 export async function loadOverview(): Promise<OverviewResult> {
@@ -96,8 +125,7 @@ export async function traceEntryChain(
 
 /** 全链路完整性校验：检查所有三条业务链路的跨模块引用是否都有效 */
 export async function checkChains(): Promise<{
-  [variety: string]: { entries: number; errors: string[]; status: string }
-  _summary: { total_chains: number; total_errors: number; all_valid: boolean }
+  [variety: string]: { entries: number; errors: string[]; status: string } | { total_chains: number; total_errors: number; all_valid: boolean }
 }> {
   return await fetchJson('/api/chains/check')
 }

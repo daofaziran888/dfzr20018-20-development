@@ -197,6 +197,32 @@ h2 {
   text-align: left;
   white-space: nowrap;
 }
+.statement-panel {
+  margin: 18px 0;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.statement-panel h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.section-title {
+  margin: 22px 0 8px;
+  font-size: 16px;
+  color: #344e40;
+}
+.status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.legend-item {
+  white-space: nowrap;
+}
 :focus-visible {
   outline: 3px solid #ab6e29;
   outline-offset: 3px;

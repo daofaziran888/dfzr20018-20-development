@@ -46,6 +46,9 @@ npm run dev
 前端默认监听 `http://127.0.0.1:5173/`，dev server 不会自动打开浏览器，
 需要自己访问。`/api` 由 vite 代理到后端 `http://127.0.0.1:8000`。
 
+核对表工作台：<http://127.0.0.1:5173/yield_reconciliation>（可导出核对表、按快照重新取得，
+并按采收编号发起更正）。
+
 ## 业务模块
 
 | 模块 | 目录 | 业务对象 | 主要字段 |
@@ -68,6 +71,33 @@ npm run dev
 | 退货处理 | `return_order` | 退货单 | 退货原因、退货数量、申请日期 |
 | 行情监测 | `price_trend` | 行情数据 | 药材品种、市场报价、报价日期 |
 | 产量年报 | `annual_output` | 年报统计 | 统计年度、总产量公斤、平均亩产 |
+| 产量差异核对表 | `yield_reconciliation` | 核对表 | 统计年度、核对表编号、关联采收批次、采用公斤合计 |
+| 称重更正单 | `weight_correction` | 更正单 | 更正单号、原称重公斤、更正公斤、是否本轮采用、补刊编号 |
+| 产量补刊 | `yield_supplement` | 补刊 | 补刊编号、关联更正单、原单号、结算公斤 |
+
+### 产量差异核对与更正
+
+年报确认按**实际采收日**归属统计年度，跨年登记批次仍回到实际采收年度；
+核对表逐批列示 `原称重公斤`、`已核准更正公斤`、`本轮采用公斤`，可回算。
+
+```text
+GET  /api/yield_reconciliation/export?统计年度=2026          # 导出并返回 X-Export-Snapshot
+GET  /api/yield_reconciliation/export?snapshot=...&download=false  # 重新取得同一次内容
+GET  /api/harvest/weights?year=2026                         # 逐批称重依据
+GET  /api/harvest/{采收编号}/correction                     # 原称重、更正单、补刊轨迹
+POST /api/harvest/{采收编号}/correction                     # 指认原称重提交更正（重复投递返回原单）
+GET  /api/annual_output/statement?year=2026                 # 正式轮对账：本轮采用 20 还是 22
+GET  /api/annual_output/{id}/statement                      # 按某条年报对账
+GET  /api/yield_reconciliation/{id}/detail                  # 核对表逐批明细
+```
+
+状态流转：
+
+- 采收记录提交更正 → 生成独立 `CORR-{年度}-{序号}` 更正单（`待审定`）；
+- 年报确认仍在进行（存在 `待确认` 年报轮次）时核准 → `是否本轮采用=是`，本轮按 `原称重 + 更正` 计算；
+- 正式轮已办结后核准 → `是否本轮采用=否`，按原更正单生成补刊 `SUPP-{年度}-{序号}` 结算差额；
+- 未核准的迟报批次（`待确认`）本轮不采用，保留 `未采信原因` 与 `后续办理`。
+
 
 ## 约定
 
